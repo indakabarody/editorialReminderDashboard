@@ -83,6 +83,12 @@
 					<option value="most_articles" {if $activeFilters.sort == 'most_articles'}selected{/if}>{translate key="plugins.generic.editorialReminderDashboard.siteSort.mostArticles"}</option>
 					<option value="name_asc" {if $activeFilters.sort == 'name_asc'}selected{/if}>{translate key="plugins.generic.editorialReminderDashboard.siteSort.nameAsc"}</option>
 				</select>
+
+				<input type="month" name="month" id="erSubmissionMonthFilter"
+					class="er-input er-auto-submit"
+					value="{$activeFilters.month|escape}"
+					title="{translate key="plugins.generic.editorialReminderDashboard.filter.submissionMonthHelp"}"
+					aria-label="{translate key="plugins.generic.editorialReminderDashboard.filter.submissionMonth"}" />
 			</div>
 
 			<div class="er-exports">
@@ -231,6 +237,11 @@
 						<form id="erModalSettingsForm">
 							<input type="hidden" name="isGlobalSettings" value="1" />
 							<div class="er-form-grid">
+								<div class="er-form-group">
+									<label for="erSiteInitialLimit">{translate key="plugins.generic.editorialReminderDashboard.settings.initialLimit"}</label>
+									<input type="number" id="erSiteInitialLimit" name="initialLimit" min="1" max="30" class="er-input" value="{$settings.initialLimit|escape}" />
+									<small>{translate key="plugins.generic.editorialReminderDashboard.settings.initialLimitDesc"}</small>
+								</div>
 								<div class="er-form-group">
 									<label for="erSiteRound1Limit">{translate key="plugins.generic.editorialReminderDashboard.settings.round1Limit"}</label>
 									<input type="number" id="erSiteRound1Limit" name="round1Limit" min="14" max="21" class="er-input" value="{$settings.round1Limit|escape}" />

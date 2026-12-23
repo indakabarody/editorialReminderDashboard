@@ -1032,6 +1032,392 @@ class EditorialReminderDAO extends DAO
     }
 
     /**
+     * Check whether Priority Dashboard database tables are available.
+     *
+     * @return bool
+     */
+    public function hasPriorityDashboard()
+    {
+        try {
+            return Capsule::schema()->hasTable('priority_articles');
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Fetch Priority Dashboard article metadata keyed by submission_id.
+     * Returns an empty array gracefully if the Priority Dashboard plugin is not installed.
+     *
+     * @param array|null $submissionIds Optional list of submission IDs to filter
+     * @return array<int, array> Map of submission_id => priority metadata
+     */
+    public function getPriorityArticlesMap($submissionIds = null)
+    {
+        if (!$this->hasPriorityDashboard()) {
+            return [];
+        }
+
+        try {
+            $query = Capsule::table('priority_articles');
+            if (is_array($submissionIds)) {
+                if (empty($submissionIds)) {
+                    return [];
+                }
+                $query->whereIn('submission_id', array_map('intval', $submissionIds));
+            }
+            $rows = $query->get();
+            $map = [];
+            foreach ($rows as $row) {
+                $subId = (int) $row->submission_id;
+                $map[$subId] = [
+                    'priorityArticleId' => (int) $row->priority_article_id,
+                    'contextId' => (int) $row->context_id,
+                    'submissionId' => $subId,
+                    'isActive' => !empty($row->is_active),
+                    'apcAmount' => isset($row->apc_amount) && $row->apc_amount !== null ? (int) $row->apc_amount : null,
+                    'apcType' => !empty($row->apc_type) ? (string) $row->apc_type : (!empty($row->is_free) ? 'free' : 'priority'),
+                    'isFree' => !empty($row->is_free),
+                    'isTurnitinWaiting' => !empty($row->is_turnitin_waiting),
+                    'turnitinWaitingSince' => !empty($row->turnitin_waiting_since) ? substr((string) $row->turnitin_waiting_since, 0, 10) : null,
+                    'turnitinRevisionReceivedAt' => !empty($row->turnitin_revision_received_at) ? substr((string) $row->turnitin_revision_received_at, 0, 10) : null,
+                    'enrolledStageId' => (int) $row->enrolled_stage_id,
+                    'enrolledRound' => (int) $row->enrolled_round,
+                    'enrolledAt' => !empty($row->enrolled_at) ? substr((string) $row->enrolled_at, 0, 10) : null,
+                    'completedAt' => !empty($row->completed_at) ? substr((string) $row->completed_at, 0, 10) : null,
+                ];
+            }
+            return $map;
+        } catch (Exception $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Fetch Priority Dashboard SLA configuration per journal from `priority_sla_config`.
+     * Defaults match PriorityConstants: initial_screening = 3 wd, review_round_1 = 8 wd, review_round_next = 3 wd.
+     *
+     * @param int|array $contextIds Journal ID or array of Journal IDs
+     * @return array<int, array> Map of context_id => ['initialLimit' => int, 'round1Limit' => int, 'round2Limit' => int]
+     */
+    public function getPrioritySlaConfigMap($contextIds)
+    {
+        $ids = is_array($contextIds) ? array_map('intval', $contextIds) : [(int) $contextIds];
+        $defaults = [
+            'initialLimit' => 3,
+            'round1Limit' => 8,
+            'round2Limit' => 3,
+        ];
+
+        $result = [];
+        foreach ($ids as $cid) {
+            $result[$cid] = $defaults;
+        }
+
+        if (empty($ids)) {
+            return $result;
+        }
+
+        try {
+            if (!Capsule::schema()->hasTable('priority_sla_config')) {
+                return $result;
+            }
+
+            $rows = Capsule::table('priority_sla_config')
+                ->whereIn('context_id', $ids)
+                ->get();
+
+            foreach ($rows as $row) {
+                $cid = (int) $row->context_id;
+                if (!isset($result[$cid])) {
+                    $result[$cid] = $defaults;
+                }
+                $targetDays = max(1, (int) $row->target_days);
+                if ($row->stage_key === 'initial_screening') {
+                    $result[$cid]['initialLimit'] = $targetDays;
+                } elseif ($row->stage_key === 'review_round_1') {
+                    $result[$cid]['round1Limit'] = $targetDays;
+                } elseif ($row->stage_key === 'review_round_next') {
+                    $result[$cid]['round2Limit'] = $targetDays;
+                }
+            }
+        } catch (Exception $e) {
+            // Fall back to defaults
+        }
+
+        return $result;
+    }
+
+    /**
+     * Fetch Priority Dashboard stage log rows keyed by submission_id.
+     *
+     * @param array $submissionIds
+     * @return array<int, array>
+     */
+    public function getPriorityStageLogsMap($submissionIds)
+    {
+        if (empty($submissionIds)) {
+            return [];
+        }
+
+        try {
+            if (!Capsule::schema()->hasTable('priority_stage_log')) {
+                return [];
+            }
+
+            $rows = Capsule::table('priority_stage_log')
+                ->whereIn('submission_id', array_map('intval', $submissionIds))
+                ->orderBy('stage_log_id', 'asc')
+                ->get();
+
+            $map = [];
+            foreach ($rows as $row) {
+                $map[(int) $row->submission_id][] = $row;
+            }
+            return $map;
+        } catch (Exception $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Fetch holidays from Priority Dashboard (`priority_holidays`) so Excel formulas stay synchronized.
+     *
+     * @param int|null $contextId
+     * @return array
+     */
+    public function getPriorityHolidays($contextId = null)
+    {
+        try {
+            if (!Capsule::schema()->hasTable('priority_holidays')) {
+                return [];
+            }
+
+            $query = Capsule::table('priority_holidays')->orderBy('holiday_date', 'asc');
+            if ($contextId === null || (int) $contextId === 0) {
+                $query->where('context_id', '=', 0);
+            } else {
+                $query->whereIn('context_id', [0, (int) $contextId]);
+            }
+
+            $rows = $query->get();
+            $holidays = [];
+            foreach ($rows as $row) {
+                $holidays[] = [
+                    'date' => substr((string) $row->holiday_date, 0, 10),
+                    'description' => (string) $row->description,
+                    'source' => 'priority',
+                ];
+            }
+            return $holidays;
+        } catch (Exception $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Fetch submissions batch for SLA Export (includes ALL statuses: queued, published, declined, scheduled)
+     * so completed stages are accurately exported alongside ongoing stages.
+     *
+     * @param int|array $contextIds Journal ID or array of Journal IDs
+     * @param string|null $submissionMonth Optional filter by submission month in 'YYYY-MM' format
+     * @param string $locale Current locale
+     * @return array
+     */
+    public function getSlaExportSubmissionsBatch($contextIds, $submissionMonth = null, $locale = 'en_US')
+    {
+        $this->ensureSchema();
+
+        $contextIdList = is_array($contextIds) ? array_map('intval', $contextIds) : [(int) $contextIds];
+        if (empty($contextIdList)) {
+            return ['submissions' => []];
+        }
+
+        $query = Capsule::table('submissions as s')
+            ->select([
+                's.submission_id',
+                's.context_id',
+                's.current_publication_id',
+                's.date_submitted',
+                's.date_last_activity',
+                's.last_modified',
+                's.stage_id',
+                's.status',
+                's.locale as submission_locale',
+            ])
+            ->whereIn('s.context_id', $contextIdList)
+            ->where('s.submission_progress', '=', 0)
+            ->whereNotNull('s.date_submitted');
+
+        if (empty($submissionMonth) || !preg_match('/^\d{4}-\d{2}$/', $submissionMonth)) {
+            $submissionMonth = date('Y-m');
+        }
+        $monthStart = $submissionMonth . '-01 00:00:00';
+        $monthEnd = date('Y-m-t 23:59:59', strtotime($submissionMonth . '-01'));
+        $query->where('s.date_submitted', '>=', $monthStart)
+            ->where('s.date_submitted', '<=', $monthEnd);
+
+        $submissionRows = $query->orderBy('s.date_submitted', 'asc')
+            ->orderBy('s.submission_id', 'asc')
+            ->get();
+
+        if ($submissionRows->isEmpty()) {
+            return [
+                'submissions' => [],
+                'titles' => [],
+                'publicationDates' => [],
+                'reviewRounds' => [],
+                'reviewAssignments' => [],
+                'editDecisions' => [],
+                'submissionFiles' => [],
+                'authorUserIds' => [],
+                'priorityArticles' => [],
+                'priorityStageLogs' => [],
+                'prioritySlaConfigs' => $this->getPrioritySlaConfigMap($contextIdList),
+            ];
+        }
+
+        $submissionIds = [];
+        $publicationIds = [];
+        foreach ($submissionRows as $row) {
+            $submissionIds[] = (int) $row->submission_id;
+            if (!empty($row->current_publication_id)) {
+                $publicationIds[] = (int) $row->current_publication_id;
+            }
+        }
+
+        // 1. Titles & publication dates
+        $titlesBySubmission = [];
+        $pubDatesBySubmission = [];
+        if (!empty($publicationIds)) {
+            $pubRows = Capsule::table('publications')
+                ->select(['publication_id', 'submission_id', 'date_published', 'status'])
+                ->whereIn('publication_id', $publicationIds)
+                ->get();
+
+            $pubToSub = [];
+            foreach ($pubRows as $p) {
+                $subId = (int) $p->submission_id;
+                $pubToSub[(int) $p->publication_id] = $subId;
+                if (!empty($p->date_published)) {
+                    $pubDatesBySubmission[$subId] = substr((string) $p->date_published, 0, 10);
+                }
+            }
+
+            $pubSettings = Capsule::table('publication_settings')
+                ->whereIn('publication_id', $publicationIds)
+                ->whereIn('setting_name', ['title', 'fullTitle'])
+                ->get();
+
+            $rawTitles = [];
+            foreach ($pubSettings as $ps) {
+                $pubId = (int) $ps->publication_id;
+                if (!isset($pubToSub[$pubId])) {
+                    continue;
+                }
+                $rawTitles[$pubToSub[$pubId]][$ps->setting_name][(string) $ps->locale] = $ps->setting_value;
+            }
+
+            foreach ($submissionRows as $row) {
+                $subId = (int) $row->submission_id;
+                $subLoc = $row->submission_locale ?: $locale;
+                $fullTitleMap = isset($rawTitles[$subId]['fullTitle']) ? $rawTitles[$subId]['fullTitle'] : [];
+                $titleMap = isset($rawTitles[$subId]['title']) ? $rawTitles[$subId]['title'] : [];
+                $title = $this->_pickLocalizedValue($fullTitleMap, $locale, $subLoc, '');
+                if ($title === '') {
+                    $title = $this->_pickLocalizedValue($titleMap, $locale, $subLoc, '');
+                }
+                $titlesBySubmission[$subId] = strip_tags($title);
+            }
+        }
+
+        // 2. Review rounds
+        $reviewRoundsBySub = [];
+        $roundRows = Capsule::table('review_rounds')
+            ->whereIn('submission_id', $submissionIds)
+            ->orderBy('stage_id', 'asc')
+            ->orderBy('round', 'asc')
+            ->get();
+        foreach ($roundRows as $rr) {
+            $reviewRoundsBySub[(int) $rr->submission_id][] = $rr;
+        }
+
+        // 3. Review assignments
+        $reviewAssignmentsBySub = [];
+        $raRows = Capsule::table('review_assignments')
+            ->whereIn('submission_id', $submissionIds)
+            ->orderBy('round', 'asc')
+            ->orderBy('review_id', 'asc')
+            ->get();
+        foreach ($raRows as $ra) {
+            $reviewAssignmentsBySub[(int) $ra->submission_id][] = $ra;
+        }
+
+        // 4. Editor decisions
+        $decisionsBySub = [];
+        $edRows = Capsule::table('edit_decisions')
+            ->whereIn('submission_id', $submissionIds)
+            ->orderBy('date_decided', 'asc')
+            ->orderBy('edit_decision_id', 'asc')
+            ->get();
+        foreach ($edRows as $ed) {
+            $decisionsBySub[(int) $ed->submission_id][] = $ed;
+        }
+
+        // 5. Author user IDs from stage_assignments (role_id = 65536 ROLE_ID_AUTHOR)
+        $authorUserIdsBySub = [];
+        $authorAssignRows = Capsule::table('stage_assignments as sa')
+            ->join('user_groups as ug', 'sa.user_group_id', '=', 'ug.user_group_id')
+            ->select(['sa.submission_id', 'sa.user_id'])
+            ->whereIn('sa.submission_id', $submissionIds)
+            ->where('ug.role_id', '=', 65536)
+            ->get();
+        foreach ($authorAssignRows as $ar) {
+            $authorUserIdsBySub[(int) $ar->submission_id][(int) $ar->user_id] = true;
+        }
+
+        // 6. Submission files (for author revision uploads and copyediting exchange dates)
+        $submissionFilesBySub = [];
+        try {
+            $sfRows = Capsule::table('submission_files')
+                ->select(['submission_file_id', 'submission_id', 'file_stage', 'created_at', 'updated_at', 'uploader_user_id'])
+                ->whereIn('submission_id', $submissionIds)
+                ->whereIn('file_stage', [
+                    9,  // SUBMISSION_FILE_COPYEDIT
+                    15, // SUBMISSION_FILE_REVIEW_REVISION
+                    18, // SUBMISSION_FILE_QUERY
+                    20, // SUBMISSION_FILE_INTERNAL_REVIEW_REVISION
+                ])
+                ->orderBy('created_at', 'asc')
+                ->get();
+            foreach ($sfRows as $sf) {
+                $submissionFilesBySub[(int) $sf->submission_id][] = $sf;
+            }
+        } catch (Exception $e) {
+            // Gracefully handle older schema variations
+        }
+
+        // 7. Priority Dashboard bridge data
+        $priorityArticles = $this->getPriorityArticlesMap($submissionIds);
+        $priorityStageLogs = $this->getPriorityStageLogsMap($submissionIds);
+        $prioritySlaConfigs = $this->getPrioritySlaConfigMap($contextIdList);
+
+        return [
+            'submissions' => $submissionRows,
+            'titles' => $titlesBySubmission,
+            'publicationDates' => $pubDatesBySubmission,
+            'reviewRounds' => $reviewRoundsBySub,
+            'reviewAssignments' => $reviewAssignmentsBySub,
+            'editDecisions' => $decisionsBySub,
+            'submissionFiles' => $submissionFilesBySub,
+            'authorUserIds' => $authorUserIdsBySub,
+            'priorityArticles' => $priorityArticles,
+            'priorityStageLogs' => $priorityStageLogs,
+            'prioritySlaConfigs' => $prioritySlaConfigs,
+        ];
+    }
+
+    /**
      * Helper to pick a localized string with sensible fallbacks.
      *
      * @param array $map Map of locale => value

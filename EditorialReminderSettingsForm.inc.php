@@ -53,6 +53,7 @@ class EditorialReminderSettingsForm extends Form
         $service = new EditorialReminderService($this->plugin);
         $settings = $service->getContextSettings($this->contextId);
 
+        $this->setData('initialLimit', $settings['initialLimit']);
         $this->setData('round1Limit', $settings['round1Limit']);
         $this->setData('round2Limit', $settings['round2Limit']);
         $this->setData('round1Warning', $settings['round1Warning']);
@@ -73,7 +74,7 @@ class EditorialReminderSettingsForm extends Form
      */
     public function readInputData()
     {
-        $this->readUserVars(['round1Limit', 'round2Limit', 'round1Warning', 'round2Warning', 'copyeditingWarning', 'timezone', 'workingDays', 'directorUsernames', 'enableDailyDigest', 'enableWeeklyDigest']);
+        $this->readUserVars(['initialLimit', 'round1Limit', 'round2Limit', 'round1Warning', 'round2Warning', 'copyeditingWarning', 'timezone', 'workingDays', 'directorUsernames', 'enableDailyDigest', 'enableWeeklyDigest']);
         parent::readInputData();
     }
 
@@ -108,6 +109,7 @@ class EditorialReminderSettingsForm extends Form
         $ctxId = $this->contextId;
         $service = new EditorialReminderService($this->plugin);
 
+        $initialLimit = max(1, min(30, (int) $this->getData('initialLimit') ?: 3));
         $round1Limit = max(14, min(21, (int) $this->getData('round1Limit') ?: 21));
         $round2Limit = max(1, (int) $this->getData('round2Limit') ?: 7);
         $round1Warning = max(1, (int) $this->getData('round1Warning') ?: 3);
@@ -118,6 +120,7 @@ class EditorialReminderSettingsForm extends Form
         $enableDailyDigest = (bool) $this->getData('enableDailyDigest');
         $enableWeeklyDigest = (bool) $this->getData('enableWeeklyDigest');
 
+        $this->plugin->updateSetting($ctxId, 'initialLimit', $initialLimit, 'int');
         $this->plugin->updateSetting($ctxId, 'round1Limit', $round1Limit, 'int');
         $this->plugin->updateSetting($ctxId, 'round2Limit', $round2Limit, 'int');
         $this->plugin->updateSetting($ctxId, 'round1Warning', $round1Warning, 'int');

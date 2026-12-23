@@ -186,9 +186,11 @@ class EditorialReminderHandler extends Handler
         $router = $request->getRouter();
         $locale = AppLocale::getLocale();
 
+        $rawMonth = trim((string) $request->getUserVar('month'));
         $filters = [
             'stage' => trim((string) $request->getUserVar('stage')) ?: 'all',
             'sort' => trim((string) $request->getUserVar('sort')) ?: 'most_overdue',
+            'month' => preg_match('/^\d{4}-\d{2}$/', $rawMonth) ? $rawMonth : date('Y-m'),
         ];
 
         $siteData = $service->getSiteDashboardData($filters, $locale);
@@ -304,28 +306,44 @@ class EditorialReminderHandler extends Handler
         }
 
         $locale = AppLocale::getLocale();
+        $rawMonth = trim((string) $request->getUserVar('month'));
+        $monthFilter = preg_match('/^\d{4}-\d{2}$/', $rawMonth) ? $rawMonth : date('Y-m');
         $filters = [
             'stage' => trim((string) $request->getUserVar('stage')) ?: 'all',
             'sort' => trim((string) $request->getUserVar('sort')) ?: 'most_overdue',
+            'month' => $monthFilter,
         ];
         $format = trim((string) $request->getUserVar('format')) ?: 'xlsx';
 
         $siteData = $service->getSiteDashboardData($filters, $locale);
+        $slaData = null;
+        if (strtolower($format) === 'xlsx') {
+            $slaData = $service->getSiteSlaReportData($monthFilter, $locale);
+        }
+
         $userNames = $dao->getUserFullNames([(int) $user->getId()], $locale);
         $exporterName = isset($userNames[(int) $user->getId()]) ? $userNames[(int) $user->getId()] : $user->getUsername();
         $site = $request->getSite();
         $siteTitle = $site ? $site->getLocalizedTitle() : __('plugins.generic.editorialReminderDashboard.site.publishingHouse');
 
+        $filterDescParts = [
+            __('plugins.generic.editorialReminderDashboard.filter.stage') . ': ' . $filters['stage'],
+            __('plugins.generic.editorialReminderDashboard.filter.sort') . ': ' . $filters['sort'],
+        ];
+        if ($monthFilter) {
+            $filterDescParts[] = __('plugins.generic.editorialReminderDashboard.filter.submissionMonth') . ': ' . $monthFilter;
+        }
+
         $metadata = [
             'reportTitle' => __('plugins.generic.editorialReminderDashboard.site.heading'),
             'journalName' => $siteTitle,
             'exportedAt' => date('Y-m-d H:i:s'),
-            'activeFiltersText' => __('plugins.generic.editorialReminderDashboard.filter.stage') . ': ' . $filters['stage'] . ' | ' . __('plugins.generic.editorialReminderDashboard.filter.sort') . ': ' . $filters['sort'],
+            'activeFiltersText' => implode(' | ', $filterDescParts),
             'exportedBy' => $exporterName,
         ];
 
         $exporter = new EditorialReminderExporter();
-        $exporter->exportSiteReport($format, $siteData, $metadata);
+        $exporter->exportSiteReport($format, $siteData, $metadata, $slaData);
     }
 
     /**
@@ -581,6 +599,7 @@ class EditorialReminderHandler extends Handler
             }
         }
 
+        $initialLimit = max(1, min(30, (int) $request->getUserVar('initialLimit') ?: 3));
         $round1Limit = max(14, min(21, (int) $request->getUserVar('round1Limit') ?: 21));
         $round2Limit = max(1, (int) $request->getUserVar('round2Limit') ?: 7);
         $round1Warning = max(1, (int) $request->getUserVar('round1Warning') ?: 3);
@@ -591,6 +610,7 @@ class EditorialReminderHandler extends Handler
         $enableDailyDigest = (int) $request->getUserVar('enableDailyDigest') === 1;
         $enableWeeklyDigest = (int) $request->getUserVar('enableWeeklyDigest') === 1;
 
+        $plugin->updateSetting($targetContextId, 'initialLimit', $initialLimit, 'int');
         $plugin->updateSetting($targetContextId, 'round1Limit', $round1Limit, 'int');
         $plugin->updateSetting($targetContextId, 'round2Limit', $round2Limit, 'int');
         $plugin->updateSetting($targetContextId, 'round1Warning', $round1Warning, 'int');
@@ -613,6 +633,7 @@ class EditorialReminderHandler extends Handler
             (int) $user->getId(),
             'settings_updated',
             json_encode([
+                'initialLimit' => $initialLimit,
                 'round1Limit' => $round1Limit,
                 'round2Limit' => $round2Limit,
                 'round1Warning' => $round1Warning,

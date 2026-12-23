@@ -580,3 +580,294 @@ msgstr "Minggu"
 
 
 
+
+msgid "plugins.generic.editorialReminderDashboard.filter.submissionMonth"
+msgstr "Bulan Submit"
+
+msgid "plugins.generic.editorialReminderDashboard.filter.submissionMonthHelp"
+msgstr "Filter ekspor SLA berdasarkan bulan tanggal submit artikel (default bulan berjalan)"
+
+msgid "plugins.generic.editorialReminderDashboard.settings.initialLimit"
+msgstr "Batas Initial Review (hari kerja)"
+
+msgid "plugins.generic.editorialReminderDashboard.settings.initialLimitDesc"
+msgstr "Maksimal hari kerja untuk skrining awal editor (default: 3)."
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaSummarySheetTitle"
+msgstr "SLA Summary"
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaArticlesSheetTitle"
+msgstr "SLA Articles"
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaStagesSheetTitle"
+msgstr "SLA Stages"
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaSettingsSheetTitle"
+msgstr "Settings"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.summaryBanner"
+msgstr "ALL JOURNALS – SLA SUMMARY (KPI 1 & 2)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.kpiMonth"
+msgstr "Bulan KPI"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.completedIncluded"
+msgstr "Tahapan selesai sudah ikut diekspor?"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colKpi"
+msgstr "KPI"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colNumerator"
+msgstr "Pembilang (Tepat Waktu)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colDenominator"
+msgstr "Penyebut (Jatuh Tempo / Selesai)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colActual"
+msgstr "Realisasi"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colTarget"
+msgstr "Target"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colWeight"
+msgstr "Bobot"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colScore"
+msgstr "Skor"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colBacklog"
+msgstr "Tunggakan Bulan Sebelumnya"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colBacklogShort"
+msgstr "Tunggakan"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.kpiRegular"
+msgstr "1. SLA Reguler"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.kpiPriority"
+msgstr "2. SLA Priority"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.incomplete"
+msgstr "Belum lengkap"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.summaryNote1"
+msgstr "Data ditarik langsung dari OJS dan terhubung ke Priority Dashboard bila terpasang."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.summaryNote2"
+msgstr "Satu tahapan dihitung sekali: di bulan selesai atau bulan jatuh tempo, mana yang lebih dulu. Menunggu author dan belum jatuh tempo tidak dihitung."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colJournal"
+msgstr "Jurnal"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRegOnTime"
+msgstr "Reguler Tepat"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRegTotal"
+msgstr "Reguler Penyebut"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRegPct"
+msgstr "Reguler %"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriOnTime"
+msgstr "Priority Tepat"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriTotal"
+msgstr "Priority Penyebut"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriPct"
+msgstr "Priority %"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.allMonths"
+msgstr "Semua bulan"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.articlesBanner"
+msgstr "SLA ARTICLES – hari kerja terpakai / target SLA (data per {$date}, bulan submit: {$month})"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupArticle"
+msgstr "Artikel"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupSlaSummary"
+msgstr "Ringkasan SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupInitial"
+msgstr "Initial Review"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupRound1"
+msgstr "Round 1"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupRound2"
+msgstr "Round 2"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupRound3"
+msgstr "Round 3"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupCopyediting"
+msgstr "Copyediting & Terbit"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCode"
+msgstr "Kode"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colTitle"
+msgstr "Judul"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colApc"
+msgstr "APC"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriority"
+msgstr "Priority (Ya/Tidak)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriorityShort"
+msgstr "Priority"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCurrentStage"
+msgstr "Posisi Saat Ini"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colWaitingOn"
+msgstr "Menunggu"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInitial"
+msgstr "Initial"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR1"
+msgstr "R1"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR2"
+msgstr "R2"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR3"
+msgstr "R3"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colStagesEvaluated"
+msgstr "Tahapan Dinilai"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colWithinSla"
+msgstr "Dalam SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colOverdueSla"
+msgstr "Lewat SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPublished"
+msgstr "Published"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colSubmitted"
+msgstr "Submit"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInitialAction"
+msgstr "Aksi Initial"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR1Start"
+msgstr "Mulai R1"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR2Start"
+msgstr "Mulai R2"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR3Start"
+msgstr "Mulai R3"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colReviewerInvited"
+msgstr "Undang Reviewer"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colReviewerAccepted"
+msgstr "Reviewer Setuju"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colReviewCompleted"
+msgstr "Hasil Review Masuk"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRoundAction"
+msgstr "Keputusan / Aksi"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colAuthorRevision"
+msgstr "Revisi Author"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeStart"
+msgstr "Mulai Copyediting"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeSentAuthor"
+msgstr "Kirim ke Author"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeAuthorReply"
+msgstr "Balasan Author"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeEnd"
+msgstr "Selesai Copyediting"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colDatePublished"
+msgstr "Tanggal Terbit"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.stagesBanner"
+msgstr "Satu baris per tahapan review (Initial, Round 1, Round 2, Round 3). Data per {$date}, mencakup tahapan selesai dan berjalan."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colStage"
+msgstr "Tahap"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRound"
+msgstr "Round"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colStartDate"
+msgstr "Mulai"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRecapDue"
+msgstr "Jatuh Tempo Rekap"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colKpiDue"
+msgstr "Jatuh Tempo KPI"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCompletedDate"
+msgstr "Tanggal Selesai"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colSlaStatus"
+msgstr "Status SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInDenominator"
+msgstr "Masuk Penyebut"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInNumerator"
+msgstr "Masuk Pembilang"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusNoTarget"
+msgstr "Belum ada target"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusOnTime"
+msgstr "Tepat waktu"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusCompletedLate"
+msgstr "Selesai terlambat"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusExcluded"
+msgstr "Dikecualikan"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusOverdueOngoing"
+msgstr "Terlambat berjalan"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusInProgress"
+msgstr "Berjalan"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsType"
+msgstr "Jenis"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.typeRegular"
+msgstr "Reguler"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.typePriority"
+msgstr "Priority"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNotes"
+msgstr "Catatan"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNoteRegular"
+msgstr "Target dalam hari kerja, dibaca dari pengaturan Editorial Reminder."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNotePriority"
+msgstr "Target dalam hari kerja, dibaca dari pengaturan SLA Priority Dashboard (default 3/8/3/3)."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNoteStage"
+msgstr "Durasi tahapan = hari kerja dari tanggal mulai sampai keputusan / aksi editor. Waktu revisi author dikecualikan."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.dataAsOf"
+msgstr "Data per tanggal"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNoteConnection"
+msgstr "Terhubung ke Priority Dashboard"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.holidaysHeading"
+msgstr "Hari Libur (dikecualikan dari hari kerja)"

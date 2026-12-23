@@ -578,3 +578,294 @@ msgid "plugins.generic.editorialReminderDashboard.day.7"
 msgstr "Sunday"
 
 
+
+msgid "plugins.generic.editorialReminderDashboard.filter.submissionMonth"
+msgstr "Submission Month"
+
+msgid "plugins.generic.editorialReminderDashboard.filter.submissionMonthHelp"
+msgstr "Filter SLA export by article submission month (defaults to the current month)"
+
+msgid "plugins.generic.editorialReminderDashboard.settings.initialLimit"
+msgstr "Initial Review Limit (working days)"
+
+msgid "plugins.generic.editorialReminderDashboard.settings.initialLimitDesc"
+msgstr "Maximum working days for initial editorial screening (default: 3)."
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaSummarySheetTitle"
+msgstr "SLA Summary"
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaArticlesSheetTitle"
+msgstr "SLA Articles"
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaStagesSheetTitle"
+msgstr "SLA Stages"
+
+msgid "plugins.generic.editorialReminderDashboard.export.slaSettingsSheetTitle"
+msgstr "Settings"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.summaryBanner"
+msgstr "ALL JOURNALS – SLA SUMMARY (KPI 1 & 2)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.kpiMonth"
+msgstr "KPI Month"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.completedIncluded"
+msgstr "Completed stages included?"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colKpi"
+msgstr "KPI"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colNumerator"
+msgstr "Numerator (On Time)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colDenominator"
+msgstr "Denominator (Due / Completed)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colActual"
+msgstr "Actual"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colTarget"
+msgstr "Target"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colWeight"
+msgstr "Weight"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colScore"
+msgstr "Score"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colBacklog"
+msgstr "Previous Month Backlog"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colBacklogShort"
+msgstr "Backlog"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.kpiRegular"
+msgstr "1. Regular SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.kpiPriority"
+msgstr "2. Priority SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.incomplete"
+msgstr "Incomplete"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.summaryNote1"
+msgstr "Data is pulled directly from OJS and connected to Priority Dashboard when installed."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.summaryNote2"
+msgstr "Each stage is counted once: in the completion month or due month, whichever comes first. Waiting on author and not yet due stages are excluded."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colJournal"
+msgstr "Journal"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRegOnTime"
+msgstr "Regular On Time"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRegTotal"
+msgstr "Regular Total"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRegPct"
+msgstr "Regular %"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriOnTime"
+msgstr "Priority On Time"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriTotal"
+msgstr "Priority Total"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriPct"
+msgstr "Priority %"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.allMonths"
+msgstr "All months"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.articlesBanner"
+msgstr "SLA ARTICLES – working days used / SLA target (data as of {$date}, submission month: {$month})"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupArticle"
+msgstr "Article"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupSlaSummary"
+msgstr "SLA Summary"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupInitial"
+msgstr "Initial Review"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupRound1"
+msgstr "Round 1"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupRound2"
+msgstr "Round 2"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupRound3"
+msgstr "Round 3"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.groupCopyediting"
+msgstr "Copyediting & Publication"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCode"
+msgstr "Code"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colTitle"
+msgstr "Title"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colApc"
+msgstr "APC"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriority"
+msgstr "Priority (Yes/No)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPriorityShort"
+msgstr "Priority"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCurrentStage"
+msgstr "Current Stage"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colWaitingOn"
+msgstr "Waiting On"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInitial"
+msgstr "Initial"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR1"
+msgstr "R1"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR2"
+msgstr "R2"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR3"
+msgstr "R3"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colStagesEvaluated"
+msgstr "Stages Evaluated"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colWithinSla"
+msgstr "Within SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colOverdueSla"
+msgstr "Overdue SLA"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colPublished"
+msgstr "Published"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colSubmitted"
+msgstr "Submitted"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInitialAction"
+msgstr "Initial Action"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR1Start"
+msgstr "R1 Start"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR2Start"
+msgstr "R2 Start"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colR3Start"
+msgstr "R3 Start"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colReviewerInvited"
+msgstr "Reviewer Invited"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colReviewerAccepted"
+msgstr "Reviewer Accepted"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colReviewCompleted"
+msgstr "Review Completed"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRoundAction"
+msgstr "Decision / Action"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colAuthorRevision"
+msgstr "Author Revision"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeStart"
+msgstr "Copyediting Start"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeSentAuthor"
+msgstr "Sent to Author"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeAuthorReply"
+msgstr "Author Reply"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCeEnd"
+msgstr "Copyediting End"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colDatePublished"
+msgstr "Published Date"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.stagesBanner"
+msgstr "One row per review stage (Initial, Round 1, Round 2, Round 3). Data as of {$date}, includes completed and ongoing stages."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colStage"
+msgstr "Stage"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRound"
+msgstr "Round"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colStartDate"
+msgstr "Start Date"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colRecapDue"
+msgstr "Recap Due Date"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colKpiDue"
+msgstr "KPI Due Date"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colCompletedDate"
+msgstr "Completed Date"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colSlaStatus"
+msgstr "SLA Status"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInDenominator"
+msgstr "In Denominator"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.colInNumerator"
+msgstr "In Numerator"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusNoTarget"
+msgstr "No target yet"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusOnTime"
+msgstr "On time"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusCompletedLate"
+msgstr "Completed late"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusExcluded"
+msgstr "Excluded"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusOverdueOngoing"
+msgstr "Overdue (ongoing)"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.statusInProgress"
+msgstr "In progress"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsType"
+msgstr "Type"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.typeRegular"
+msgstr "Regular"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.typePriority"
+msgstr "Priority"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNotes"
+msgstr "Notes"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNoteRegular"
+msgstr "Targets in working days, read from Editorial Reminder settings."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNotePriority"
+msgstr "Targets in working days, read from Priority Dashboard SLA settings (default 3/8/3/3)."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNoteStage"
+msgstr "Stage duration = working days from start date to editorial decision / action. Author revision time is excluded."
+
+msgid "plugins.generic.editorialReminderDashboard.sla.dataAsOf"
+msgstr "Data As Of"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.settingsNoteConnection"
+msgstr "Connected to Priority Dashboard"
+
+msgid "plugins.generic.editorialReminderDashboard.sla.holidaysHeading"
+msgstr "Holidays (excluded from working days)"

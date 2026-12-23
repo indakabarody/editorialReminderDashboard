@@ -21,6 +21,16 @@
 	{csrf}
 
 	{fbvFormArea id="editorialReminderSettingsArea"}
+		{fbvFormSection label="plugins.generic.editorialReminderDashboard.settings.initialLimit"}
+			{fbvElement
+				type="text"
+				id="initialLimit"
+				value=$initialLimit
+				description="plugins.generic.editorialReminderDashboard.settings.initialLimitDesc"
+				size=$fbvStyles.size.SMALL
+			}
+		{/fbvFormSection}
+
 		{fbvFormSection label="plugins.generic.editorialReminderDashboard.settings.round1Limit"}
 			{fbvElement
 				type="text"

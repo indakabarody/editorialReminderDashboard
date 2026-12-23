@@ -473,6 +473,11 @@
 						{else}
 							<div class="er-form-grid">
 								<div class="er-form-group">
+									<label for="erInitialLimit">{translate key="plugins.generic.editorialReminderDashboard.settings.initialLimit"}</label>
+									<input type="number" id="erInitialLimit" name="initialLimit" min="1" max="30" class="er-input" value="{$settings.initialLimit|escape}" />
+									<small>{translate key="plugins.generic.editorialReminderDashboard.settings.initialLimitDesc"}</small>
+								</div>
+								<div class="er-form-group">
 									<label for="erRound1Limit">{translate key="plugins.generic.editorialReminderDashboard.settings.round1Limit"}</label>
 									<input type="number" id="erRound1Limit" name="round1Limit" min="14" max="21" class="er-input" value="{$settings.round1Limit|escape}" />
 									<small>{translate key="plugins.generic.editorialReminderDashboard.settings.round1LimitDesc"}</small>

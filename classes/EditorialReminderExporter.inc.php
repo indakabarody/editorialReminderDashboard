@@ -152,9 +152,10 @@ class EditorialReminderExporter {
 	 * @param string $format 'xlsx'|'csv'|'pdf'
 	 * @param array $siteData Output of EditorialReminderService::getSiteDashboardData()
 	 * @param array $metadata {reportTitle, journalName, exportedAt, activeFiltersText, exportedBy}
+	 * @param array|null $slaData Optional output of EditorialReminderService::getSiteSlaReportData()
 	 * @return void
 	 */
-	public function exportSiteReport($format, $siteData, $metadata) {
+	public function exportSiteReport($format, $siteData, $metadata, $slaData = null) {
 		$dateStamp = date('Ymd-His');
 		$journalRows = isset($siteData['journalRows']) ? $siteData['journalRows'] : [];
 		$allItems = isset($siteData['allItems']) ? $siteData['allItems'] : [];
@@ -241,21 +242,477 @@ class EditorialReminderExporter {
 				[260, 90, 95, 95, 95, 95]
 			);
 		} else {
-			// Journal summary export (Excel) + Sheet 2 all articles detail
 			$sheets = [
 				[
 					'name' => __('plugins.generic.editorialReminderDashboard.export.siteRecapSheetTitle'),
 					'rows' => $recapSheetRows,
 					'headerRowIndex' => 6,
 				],
-				[
-					'name' => __('plugins.generic.editorialReminderDashboard.export.articlesSheetTitle'),
-					'rows' => $detailSheetRows,
-					'headerRowIndex' => 6,
-				],
 			];
+
+			if (is_array($slaData)) {
+				$sheets[] = $this->_buildSlaSummarySheet($slaData);
+				$sheets[] = $this->_buildSlaArticlesSheet($slaData);
+				$sheets[] = $this->_buildSlaStagesSheet($slaData);
+			}
+
+			$sheets[] = [
+				'name' => __('plugins.generic.editorialReminderDashboard.export.articlesSheetTitle'),
+				'rows' => $detailSheetRows,
+				'headerRowIndex' => 6,
+			];
+
+			if (is_array($slaData)) {
+				$sheets[] = $this->_buildSlaSettingsSheet($slaData);
+			}
+
 			$this->_sendXlsxDownload('editorial-reminder-site-recap-' . $dateStamp . '.xlsx', $sheets);
 		}
+	}
+
+	/**
+	 * Build the "SLA Summary" sheet with live formulas referencing 'SLA Stages'.
+	 *
+	 * @param array $slaData
+	 * @return array
+	 */
+	protected function _buildSlaSummarySheet($slaData) {
+		$sheetName = __('plugins.generic.editorialReminderDashboard.export.slaSummarySheetTitle');
+		$stagesName = $this->_sheetRef(__('plugins.generic.editorialReminderDashboard.export.slaStagesSheetTitle'));
+		$stages = isset($slaData['slaStages']) ? $slaData['slaStages'] : [];
+		$lastStageRow = max(3, count($stages) + 2);
+		$journalNames = isset($slaData['journalNames']) ? $slaData['journalNames'] : [];
+		$kpiMonthSerial = $this->_ymdToExcelSerial($slaData['kpiMonth']);
+
+		$rows = [];
+		$rows[] = [$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.summaryBanner'), 1)];
+		$rows[] = [];
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.kpiMonth'), 1),
+			$this->_dateCell($kpiMonthSerial, 11),
+		];
+		$rows[] = [];
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.completedIncluded'), 1),
+			$this->_cell(__('common.yes'), 6),
+		];
+		$rows[] = [];
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colKpi'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colNumerator'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colDenominator'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colActual'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colTarget'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colWeight'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colScore'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colBacklog'), 4),
+		];
+
+		$yesStr = __('common.yes');
+		$incompleteStr = __('plugins.generic.editorialReminderDashboard.sla.incomplete');
+		$overdueOngoingStr = __('plugins.generic.editorialReminderDashboard.sla.statusOverdueOngoing');
+
+		// Row 8: 1. Regular SLA
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.kpiRegular'), 3),
+			$this->_formulaCell("SUMIFS({$stagesName}!\$O\$3:\$O\${$lastStageRow},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"<>{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+			$this->_formulaCell("SUMIFS({$stagesName}!\$N\$3:\$N\${$lastStageRow},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"<>{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+			$this->_formulaCell("IF(\$B\$5<>\"{$yesStr}\",\"{$incompleteStr}\",IF(C8=0,\"-\",B8/C8))", 12),
+			$this->_numCell(0.9, 13),
+			$this->_numCell(0.25, 13),
+			$this->_formulaCell("IF(ISNUMBER(D8),MIN(D8/E8,1)*F8*100,\"-\")", 14),
+			$this->_formulaCell("COUNTIFS({$stagesName}!\$C\$3:\$C\${$lastStageRow},\"<>{$yesStr}\",{$stagesName}!\$L\$3:\$L\${$lastStageRow},\"{$overdueOngoingStr}\",{$stagesName}!\$H\$3:\$H\${$lastStageRow},\"<\"&\$B\$3)", 7),
+		];
+
+		// Row 9: 2. Priority SLA
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.kpiPriority'), 3),
+			$this->_formulaCell("SUMIFS({$stagesName}!\$O\$3:\$O\${$lastStageRow},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+			$this->_formulaCell("SUMIFS({$stagesName}!\$N\$3:\$N\${$lastStageRow},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+			$this->_formulaCell("IF(\$B\$5<>\"{$yesStr}\",\"{$incompleteStr}\",IF(C9=0,\"-\",B9/C9))", 12),
+			$this->_numCell(0.95, 13),
+			$this->_numCell(0.20, 13),
+			$this->_formulaCell("IF(ISNUMBER(D9),MIN(D9/E9,1)*F9*100,\"-\")", 14),
+			$this->_formulaCell("COUNTIFS({$stagesName}!\$C\$3:\$C\${$lastStageRow},\"{$yesStr}\",{$stagesName}!\$L\$3:\$L\${$lastStageRow},\"{$overdueOngoingStr}\",{$stagesName}!\$H\$3:\$H\${$lastStageRow},\"<\"&\$B\$3)", 7),
+		];
+
+		$rows[] = [];
+		$rows[] = [$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.summaryNote1'), 0)];
+		$rows[] = [$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.summaryNote2'), 0)];
+		$rows[] = [];
+
+		// Row 14: Per-journal breakdown header
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colJournal'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colRegOnTime'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colRegTotal'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colRegPct'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colPriOnTime'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colPriTotal'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colPriPct'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colBacklogShort'), 4),
+		];
+
+		$rNum = 15;
+		foreach ($journalNames as $jName) {
+			$rows[] = [
+				$this->_cell($jName, 3),
+				$this->_formulaCell("SUMIFS({$stagesName}!\$O\$3:\$O\${$lastStageRow},{$stagesName}!\$B\$3:\$B\${$lastStageRow},\$A{$rNum},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"<>{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+				$this->_formulaCell("SUMIFS({$stagesName}!\$N\$3:\$N\${$lastStageRow},{$stagesName}!\$B\$3:\$B\${$lastStageRow},\$A{$rNum},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"<>{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+				$this->_formulaCell("IF(OR(\$B\$5<>\"{$yesStr}\",C{$rNum}=0),\"-\",B{$rNum}/C{$rNum})", 15),
+				$this->_formulaCell("SUMIFS({$stagesName}!\$O\$3:\$O\${$lastStageRow},{$stagesName}!\$B\$3:\$B\${$lastStageRow},\$A{$rNum},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+				$this->_formulaCell("SUMIFS({$stagesName}!\$N\$3:\$N\${$lastStageRow},{$stagesName}!\$B\$3:\$B\${$lastStageRow},\$A{$rNum},{$stagesName}!\$C\$3:\$C\${$lastStageRow},\"{$yesStr}\",{$stagesName}!\$M\$3:\$M\${$lastStageRow},\$B\$3)", 7),
+				$this->_formulaCell("IF(OR(\$B\$5<>\"{$yesStr}\",F{$rNum}=0),\"-\",E{$rNum}/F{$rNum})", 15),
+				$this->_formulaCell("COUNTIFS({$stagesName}!\$B\$3:\$B\${$lastStageRow},\$A{$rNum},{$stagesName}!\$L\$3:\$L\${$lastStageRow},\"{$overdueOngoingStr}\",{$stagesName}!\$H\$3:\$H\${$lastStageRow},\"<\"&\$B\$3)", 7),
+			];
+			$rNum++;
+		}
+
+		return [
+			'name' => $sheetName,
+			'customRows' => $rows,
+			'colWidths' => [46, 18, 22, 16, 14, 16, 14, 22],
+		];
+	}
+
+	/**
+	 * Build the "SLA Articles" sheet with Initial, Round 1, Round 2, Round 3,
+	 * Copyediting & Publication, Delay Cause, and NO Editor column.
+	 *
+	 * @param array $slaData
+	 * @return array
+	 */
+	protected function _buildSlaArticlesSheet($slaData) {
+		$sheetName = __('plugins.generic.editorialReminderDashboard.export.slaArticlesSheetTitle');
+		$settingsRef = $this->_sheetRef(__('plugins.generic.editorialReminderDashboard.export.slaSettingsSheetTitle'));
+		$articles = isset($slaData['slaArticles']) ? $slaData['slaArticles'] : [];
+		$holidayCount = max(1, count(isset($slaData['holidays']) ? $slaData['holidays'] : []));
+		$holidayRange = "{$settingsRef}!\$A\$8:\$A\$" . (7 + max(30, $holidayCount));
+		$yesStr = __('common.yes');
+		$monthLabel = !empty($slaData['submissionMonth']) ? $slaData['submissionMonth'] : __('plugins.generic.editorialReminderDashboard.sla.allMonths');
+
+		$rows = [];
+		// Row 1: Title banner
+		$rows[] = [$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.articlesBanner', ['date' => $slaData['dataAsOf'], 'month' => $monthLabel]), 1)];
+
+		// Row 2: Grouped headers
+		// A-H (8 cols): Article | I-P (8 cols): SLA Summary | Q-R (2 cols): Initial | S-X (6 cols): Round 1 | Y-AD (6 cols): Round 2 | AE-AJ (6 cols): Round 3 | AK-AO (5 cols): Copyediting & Publication
+		$groupRow = array_fill(0, 41, $this->_cell('', 5));
+		$groupRow[0] = $this->_cell(__('plugins.generic.editorialReminderDashboard.sla.groupArticle'), 5);
+		$groupRow[8] = $this->_cell(__('plugins.generic.editorialReminderDashboard.sla.groupSlaSummary'), 5);
+		$groupRow[16] = $this->_cell(__('plugins.generic.editorialReminderDashboard.sla.groupInitial'), 5);
+		$groupRow[18] = $this->_cell(__('plugins.generic.editorialReminderDashboard.sla.groupRound1'), 5);
+		$groupRow[24] = $this->_cell(__('plugins.generic.editorialReminderDashboard.sla.groupRound2'), 5);
+		$groupRow[30] = $this->_cell(__('plugins.generic.editorialReminderDashboard.sla.groupRound3'), 5);
+		$groupRow[36] = $this->_cell(__('plugins.generic.editorialReminderDashboard.sla.groupCopyediting'), 5);
+		$rows[] = $groupRow;
+
+		// Row 3: Column headers (41 columns A..AO, NO Editor column!)
+		$headers = [
+			__('plugins.generic.editorialReminderDashboard.sla.colCode'),             // A (0)
+			__('plugins.generic.editorialReminderDashboard.sla.colJournal'),          // B (1)
+			__('plugins.generic.editorialReminderDashboard.sla.colTitle'),            // C (2)
+			__('plugins.generic.editorialReminderDashboard.sla.colApc'),              // D (3)
+			__('plugins.generic.editorialReminderDashboard.sla.colPriority'),         // E (4)
+			__('plugins.generic.editorialReminderDashboard.sla.colCurrentStage'),     // F (5)
+			__('plugins.generic.editorialReminderDashboard.sla.colWaitingOn'),        // G (6)
+			__('plugins.generic.editorialReminderDashboard.table.delayCause'),        // H (7)
+			__('plugins.generic.editorialReminderDashboard.sla.colInitial'),          // I (8)
+			__('plugins.generic.editorialReminderDashboard.sla.colR1'),               // J (9)
+			__('plugins.generic.editorialReminderDashboard.sla.colR2'),               // K (10)
+			__('plugins.generic.editorialReminderDashboard.sla.colR3'),               // L (11)
+			__('plugins.generic.editorialReminderDashboard.sla.colStagesEvaluated'),  // M (12)
+			__('plugins.generic.editorialReminderDashboard.sla.colWithinSla'),        // N (13)
+			__('plugins.generic.editorialReminderDashboard.sla.colOverdueSla'),       // O (14)
+			__('plugins.generic.editorialReminderDashboard.sla.colPublished'),        // P (15)
+			__('plugins.generic.editorialReminderDashboard.sla.colSubmitted'),        // Q (16)
+			__('plugins.generic.editorialReminderDashboard.sla.colInitialAction'),    // R (17)
+			__('plugins.generic.editorialReminderDashboard.sla.colR1Start'),          // S (18)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewerInvited'),  // T (19)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewerAccepted'), // U (20)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewCompleted'),  // V (21)
+			__('plugins.generic.editorialReminderDashboard.sla.colRoundAction'),      // W (22)
+			__('plugins.generic.editorialReminderDashboard.sla.colAuthorRevision'),   // X (23)
+			__('plugins.generic.editorialReminderDashboard.sla.colR2Start'),          // Y (24)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewerInvited'),  // Z (25)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewerAccepted'), // AA (26)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewCompleted'),  // AB (27)
+			__('plugins.generic.editorialReminderDashboard.sla.colRoundAction'),      // AC (28)
+			__('plugins.generic.editorialReminderDashboard.sla.colAuthorRevision'),   // AD (29)
+			__('plugins.generic.editorialReminderDashboard.sla.colR3Start'),          // AE (30)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewerInvited'),  // AF (31)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewerAccepted'), // AG (32)
+			__('plugins.generic.editorialReminderDashboard.sla.colReviewCompleted'),  // AH (33)
+			__('plugins.generic.editorialReminderDashboard.sla.colRoundAction'),      // AI (34)
+			__('plugins.generic.editorialReminderDashboard.sla.colAuthorRevision'),   // AJ (35)
+			__('plugins.generic.editorialReminderDashboard.sla.colCeStart'),          // AK (36)
+			__('plugins.generic.editorialReminderDashboard.sla.colCeSentAuthor'),     // AL (37)
+			__('plugins.generic.editorialReminderDashboard.sla.colCeAuthorReply'),    // AM (38)
+			__('plugins.generic.editorialReminderDashboard.sla.colCeEnd'),            // AN (39)
+			__('plugins.generic.editorialReminderDashboard.sla.colDatePublished'),    // AO (40)
+		];
+		$rows[] = array_map(function ($h) {
+			return $this->_cell($h, 4);
+		}, $headers);
+
+		$r = 4;
+		foreach ($articles as $art) {
+			$r1 = $art['rounds'][1];
+			$r2 = $art['rounds'][2];
+			$r3 = $art['rounds'][3];
+
+			$fInit = "IF(Q{$r}=\"\",\"-\",MAX(0,NETWORKDAYS(Q{$r},IF(R{$r}=\"\",{$settingsRef}!\$B\$5,R{$r}),{$holidayRange})-1)&\"/\"&IF(IF(E{$r}=\"{$yesStr}\",{$settingsRef}!B\$3,{$settingsRef}!B\$2)=\"\",\"?\",IF(E{$r}=\"{$yesStr}\",{$settingsRef}!B\$3,{$settingsRef}!B\$2)))";
+			$fR1 = "IF(S{$r}=\"\",\"-\",MAX(0,NETWORKDAYS(S{$r},IF(W{$r}=\"\",{$settingsRef}!\$B\$5,W{$r}),{$holidayRange})-1)&\"/\"&IF(IF(E{$r}=\"{$yesStr}\",{$settingsRef}!C\$3,{$settingsRef}!C\$2)=\"\",\"?\",IF(E{$r}=\"{$yesStr}\",{$settingsRef}!C\$3,{$settingsRef}!C\$2)))";
+			$fR2 = "IF(Y{$r}=\"\",\"-\",MAX(0,NETWORKDAYS(Y{$r},IF(AC{$r}=\"\",{$settingsRef}!\$B\$5,AC{$r}),{$holidayRange})-1)&\"/\"&IF(IF(E{$r}=\"{$yesStr}\",{$settingsRef}!D\$3,{$settingsRef}!D\$2)=\"\",\"?\",IF(E{$r}=\"{$yesStr}\",{$settingsRef}!D\$3,{$settingsRef}!D\$2)))";
+			$fR3 = "IF(AE{$r}=\"\",\"-\",MAX(0,NETWORKDAYS(AE{$r},IF(AI{$r}=\"\",{$settingsRef}!\$B\$5,AI{$r}),{$holidayRange})-1)&\"/\"&IF(IF(E{$r}=\"{$yesStr}\",{$settingsRef}!E\$3,{$settingsRef}!E\$2)=\"\",\"?\",IF(E{$r}=\"{$yesStr}\",{$settingsRef}!E\$3,{$settingsRef}!E\$2)))";
+
+			$fWithin = "IF(R{$r}=\"\",0,IFERROR(--(VALUE(LEFT(I{$r},FIND(\"/\",I{$r})-1))<=VALUE(MID(I{$r},FIND(\"/\",I{$r})+1,9))),0))"
+				. "+IF(W{$r}=\"\",0,IFERROR(--(VALUE(LEFT(J{$r},FIND(\"/\",J{$r})-1))<=VALUE(MID(J{$r},FIND(\"/\",J{$r})+1,9))),0))"
+				. "+IF(AC{$r}=\"\",0,IFERROR(--(VALUE(LEFT(K{$r},FIND(\"/\",K{$r})-1))<=VALUE(MID(K{$r},FIND(\"/\",K{$r})+1,9))),0))"
+				. "+IF(AI{$r}=\"\",0,IFERROR(--(VALUE(LEFT(L{$r},FIND(\"/\",L{$r})-1))<=VALUE(MID(L{$r},FIND(\"/\",L{$r})+1,9))),0))";
+
+			$fOver = "IF(AND(R{$r}=\"\",G{$r}=\"Author\"),0,IFERROR(--(VALUE(LEFT(I{$r},FIND(\"/\",I{$r})-1))>VALUE(MID(I{$r},FIND(\"/\",I{$r})+1,9))),0))"
+				. "+IF(AND(W{$r}=\"\",G{$r}=\"Author\"),0,IFERROR(--(VALUE(LEFT(J{$r},FIND(\"/\",J{$r})-1))>VALUE(MID(J{$r},FIND(\"/\",J{$r})+1,9))),0))"
+				. "+IF(AND(AC{$r}=\"\",G{$r}=\"Author\"),0,IFERROR(--(VALUE(LEFT(K{$r},FIND(\"/\",K{$r})-1))>VALUE(MID(K{$r},FIND(\"/\",K{$r})+1,9))),0))"
+				. "+IF(AND(AI{$r}=\"\",G{$r}=\"Author\"),0,IFERROR(--(VALUE(LEFT(L{$r},FIND(\"/\",L{$r})-1))>VALUE(MID(L{$r},FIND(\"/\",L{$r})+1,9))),0))";
+
+			$rows[] = [
+				$this->_numOrStrCell((string) $art['code'], 3),
+				$this->_cell($art['journal'], 3),
+				$this->_cell($art['title'], 3),
+				$this->_numOrStrCell((string) $art['apc'], 3),
+				$this->_cell($art['priorityLabel'], 6),
+				$this->_cell($art['currentStage'], 3),
+				$this->_cell($art['waitingOn'], 3),
+				$this->_cell($art['delayCause'], 3),
+				$this->_formulaCell($fInit, 7),
+				$this->_formulaCell($fR1, 7),
+				$this->_formulaCell($fR2, 7),
+				$this->_formulaCell($fR3, 7),
+				$this->_formulaCell("N{$r}+O{$r}", 7),
+				$this->_formulaCell($fWithin, 7),
+				$this->_formulaCell($fOver, 7),
+				$this->_cell($art['publishedLabel'], 3),
+				$this->_dateOrEmptyCell($art['initialStart'], 9),
+				$this->_dateOrEmptyCell($art['initialEnd'], 9),
+				$this->_dateOrEmptyCell($r1['start'], 9),
+				$this->_dateOrEmptyCell($r1['invited'], 9),
+				$this->_dateOrEmptyCell($r1['accepted'], 9),
+				$this->_dateOrEmptyCell($r1['reviewCompleted'], 9),
+				$this->_dateOrEmptyCell($r1['decision'], 9),
+				$this->_dateOrEmptyCell($r1['authorRevision'], 9),
+				$this->_dateOrEmptyCell($r2['start'], 9),
+				$this->_dateOrEmptyCell($r2['invited'], 9),
+				$this->_dateOrEmptyCell($r2['accepted'], 9),
+				$this->_dateOrEmptyCell($r2['reviewCompleted'], 9),
+				$this->_dateOrEmptyCell($r2['decision'], 9),
+				$this->_dateOrEmptyCell($r2['authorRevision'], 9),
+				$this->_dateOrEmptyCell($r3['start'], 9),
+				$this->_dateOrEmptyCell($r3['invited'], 9),
+				$this->_dateOrEmptyCell($r3['accepted'], 9),
+				$this->_dateOrEmptyCell($r3['reviewCompleted'], 9),
+				$this->_dateOrEmptyCell($r3['decision'], 9),
+				$this->_dateOrEmptyCell($r3['authorRevision'], 9),
+				$this->_dateOrEmptyCell($art['ceStart'], 9),
+				$this->_dateOrEmptyCell($art['ceSentToAuthor'], 9),
+				$this->_dateOrEmptyCell($art['ceAuthorReply'], 9),
+				$this->_dateOrEmptyCell($art['ceEnd'], 9),
+				$this->_dateOrEmptyCell($art['datePublished'], 9),
+			];
+			$r++;
+		}
+
+		$lastDataRow = max(3, $r - 1);
+		return [
+			'name' => $sheetName,
+			'customRows' => $rows,
+			'merges' => ['A2:H2', 'I2:P2', 'Q2:R2', 'S2:X2', 'Y2:AD2', 'AE2:AJ2', 'AK2:AO2'],
+			'frozenRows' => 3,
+			'frozenCols' => 3,
+			'autoFilter' => "A3:AO{$lastDataRow}",
+			'colWidths' => [
+				10, 34, 42, 12, 11, 18, 12, 28,
+				10, 10, 10, 10, 13, 11, 11, 10,
+				12, 14,
+				12, 13, 13, 14, 14, 13,
+				12, 13, 13, 14, 14, 13,
+				12, 13, 13, 14, 14, 13,
+				13, 13, 13, 13, 13,
+			],
+		];
+	}
+
+	/**
+	 * Build the "SLA Stages" sheet (one row per stage: Initial, Round 1, Round 2, Round 3)
+	 * with live Excel formulas feeding 'SLA Summary'.
+	 *
+	 * @param array $slaData
+	 * @return array
+	 */
+	protected function _buildSlaStagesSheet($slaData) {
+		$sheetName = __('plugins.generic.editorialReminderDashboard.export.slaStagesSheetTitle');
+		$articlesRef = $this->_sheetRef(__('plugins.generic.editorialReminderDashboard.export.slaArticlesSheetTitle'));
+		$settingsRef = $this->_sheetRef(__('plugins.generic.editorialReminderDashboard.export.slaSettingsSheetTitle'));
+		$stages = isset($slaData['slaStages']) ? $slaData['slaStages'] : [];
+		$holidayCount = max(1, count(isset($slaData['holidays']) ? $slaData['holidays'] : []));
+		$holidayRange = "{$settingsRef}!\$A\$8:\$A\$" . (7 + max(30, $holidayCount));
+
+		$yesStr = __('common.yes');
+		$stNoTarget = __('plugins.generic.editorialReminderDashboard.sla.statusNoTarget');
+		$stOnTime = __('plugins.generic.editorialReminderDashboard.sla.statusOnTime');
+		$stLate = __('plugins.generic.editorialReminderDashboard.sla.statusCompletedLate');
+		$stExcluded = __('plugins.generic.editorialReminderDashboard.sla.statusExcluded');
+		$stOverdueOngoing = __('plugins.generic.editorialReminderDashboard.sla.statusOverdueOngoing');
+		$stInProgress = __('plugins.generic.editorialReminderDashboard.sla.statusInProgress');
+
+		$rows = [];
+		$rows[] = [$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.stagesBanner', ['date' => $slaData['dataAsOf']]), 1)];
+		$rows[] = array_map(function ($h) {
+			return $this->_cell($h, 4);
+		}, [
+			__('plugins.generic.editorialReminderDashboard.sla.colCode'),
+			__('plugins.generic.editorialReminderDashboard.sla.colJournal'),
+			__('plugins.generic.editorialReminderDashboard.sla.colPriorityShort'),
+			__('plugins.generic.editorialReminderDashboard.sla.colStage'),
+			__('plugins.generic.editorialReminderDashboard.sla.colRound'),
+			__('plugins.generic.editorialReminderDashboard.sla.colStartDate'),
+			__('plugins.generic.editorialReminderDashboard.sla.colRecapDue'),
+			__('plugins.generic.editorialReminderDashboard.sla.colKpiDue'),
+			__('plugins.generic.editorialReminderDashboard.sla.colCompletedDate'),
+			__('plugins.generic.editorialReminderDashboard.sla.colWaitingOn'),
+			__('plugins.generic.editorialReminderDashboard.table.delayCause'),
+			__('plugins.generic.editorialReminderDashboard.sla.colSlaStatus'),
+			__('plugins.generic.editorialReminderDashboard.sla.kpiMonth'),
+			__('plugins.generic.editorialReminderDashboard.sla.colInDenominator'),
+			__('plugins.generic.editorialReminderDashboard.sla.colInNumerator'),
+		]);
+
+		$r = 3;
+		foreach ($stages as $st) {
+			$artRow = (int) $st['articleRowIndex'];
+			$fPriority = "IF({$articlesRef}!E{$artRow}=\"\",\"\",{$articlesRef}!E{$artRow})";
+			$fTargetPri = "IF(D{$r}=\"Initial\",{$settingsRef}!\$B\$3,IF(E{$r}=1,{$settingsRef}!\$C\$3,IF(E{$r}=2,{$settingsRef}!\$D\$3,{$settingsRef}!\$E\$3)))";
+			$fTargetReg = "IF(D{$r}=\"Initial\",{$settingsRef}!\$B\$2,IF(E{$r}=1,{$settingsRef}!\$C\$2,IF(E{$r}=2,{$settingsRef}!\$D\$2,{$settingsRef}!\$E\$2)))";
+			$fKpiDue = "IF(C{$r}=\"{$yesStr}\",IF(F{$r}=\"\",\"\",WORKDAY(F{$r},{$fTargetPri},{$holidayRange})),IF(G{$r}<>\"\",G{$r},IF(OR(F{$r}=\"\",{$fTargetReg}=\"\"),\"\",WORKDAY(F{$r},{$fTargetReg},{$holidayRange}))))";
+			$fStatus = "IF(H{$r}=\"\",\"{$stNoTarget}\",IF(I{$r}<>\"\",IF(I{$r}<=H{$r},\"{$stOnTime}\",\"{$stLate}\"),IF(J{$r}=\"Author\",\"{$stExcluded}\",IF({$settingsRef}!\$B\$5>H{$r},\"{$stOverdueOngoing}\",\"{$stInProgress}\"))))";
+			$fMonth = "IF(OR(L{$r}=\"{$stOnTime}\",L{$r}=\"{$stLate}\",L{$r}=\"{$stOverdueOngoing}\"),DATE(YEAR(MIN(H{$r},I{$r})),MONTH(MIN(H{$r},I{$r})),1),\"\")";
+			$fDenom = "IF(M{$r}=\"\",0,1)";
+			$fNumer = "IF(L{$r}=\"{$stOnTime}\",1,0)";
+
+			$rows[] = [
+				$this->_numOrStrCell((string) $st['code'], 3),
+				$this->_cell($st['journal'], 3),
+				$this->_formulaCell($fPriority, 7),
+				$this->_cell($st['stage'], 3),
+				$this->_numCell((int) $st['round'], 3),
+				$this->_dateOrEmptyCell($st['startDate'], 10),
+				$this->_dateOrEmptyCell($st['dueDate'], 10),
+				$this->_formulaCell($fKpiDue, 16),
+				$this->_dateOrEmptyCell($st['completedDate'], 10),
+				$this->_cell($st['waitingOn'], 3),
+				$this->_cell($st['delayCause'], 3),
+				$this->_formulaCell($fStatus, 7),
+				$this->_formulaCell($fMonth, 17),
+				$this->_formulaCell($fDenom, 7),
+				$this->_formulaCell($fNumer, 7),
+			];
+			$r++;
+		}
+
+		$lastDataRow = max(2, $r - 1);
+		return [
+			'name' => $sheetName,
+			'customRows' => $rows,
+			'frozenRows' => 2,
+			'frozenCols' => 2,
+			'autoFilter' => "A2:O{$lastDataRow}",
+			'colWidths' => [10, 38, 11, 11, 8, 13, 13, 13, 14, 11, 28, 18, 13, 14, 14],
+		];
+	}
+
+	/**
+	 * Build the "Settings" sheet containing Regular/Priority SLA limits and merged Holidays.
+	 *
+	 * @param array $slaData
+	 * @return array
+	 */
+	protected function _buildSlaSettingsSheet($slaData) {
+		$sheetName = __('plugins.generic.editorialReminderDashboard.export.slaSettingsSheetTitle');
+		$reg = $slaData['regularDefaults'];
+		$pri = $slaData['priorityDefaults'];
+		$holidays = isset($slaData['holidays']) ? $slaData['holidays'] : [];
+
+		$rows = [];
+		// Row 1: Header
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.settingsType'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colInitial'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colR1'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colR2'), 4),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.colR3'), 4),
+			$this->_cell('', 0),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.settingsNotes'), 4),
+		];
+		// Row 2: Regular
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.typeRegular'), 3),
+			$this->_numCell((int) $reg['initialLimit'], 8),
+			$this->_numCell((int) $reg['round1Limit'], 8),
+			$this->_numCell((int) $reg['round2Limit'], 8),
+			$this->_numCell((int) $reg['round3Limit'], 8),
+			$this->_cell('', 0),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.settingsNoteRegular'), 0),
+		];
+		// Row 3: Priority
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.typePriority'), 3),
+			$this->_numCell((int) $pri['initialLimit'], 8),
+			$this->_numCell((int) $pri['round1Limit'], 8),
+			$this->_numCell((int) $pri['round2Limit'], 8),
+			$this->_numCell((int) $pri['round3Limit'], 8),
+			$this->_cell('', 0),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.settingsNotePriority'), 0),
+		];
+		// Row 4: Blank / Note
+		$rows[] = [
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.settingsNoteStage'), 0),
+		];
+		// Row 5: Data As Of
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.dataAsOf'), 1),
+			$this->_dateOrEmptyCell($slaData['dataAsOf'], 10),
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell('', 0),
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.settingsNoteConnection') . ': ' . (!empty($slaData['hasPriorityDashboard']) ? __('common.yes') : __('common.no')), 0),
+		];
+		// Row 6: Blank
+		$rows[] = [];
+		// Row 7: Holidays heading
+		$rows[] = [
+			$this->_cell(__('plugins.generic.editorialReminderDashboard.sla.holidaysHeading'), 1),
+			$this->_cell(__('common.description'), 1),
+		];
+		// Row 8+: Holidays
+		foreach ($holidays as $hDate => $hDesc) {
+			$rows[] = [
+				$this->_dateOrEmptyCell($hDate, 10),
+				$this->_cell((string) $hDesc, 3),
+			];
+		}
+
+		return [
+			'name' => $sheetName,
+			'customRows' => $rows,
+			'colWidths' => [20, 14, 12, 12, 12, 4, 62],
+		];
 	}
 
 	/**
@@ -368,18 +825,47 @@ class EditorialReminderExporter {
 		$zip->addFromString('xl/workbook.xml', $workbookXml);
 		$zip->addFromString('xl/_rels/workbook.xml.rels', $wbRelsXml);
 
-		// 4. xl/styles.xml (Style 0 = normal, Style 1 = bold metadata label, Style 2 = dark navy table header)
+		// 4. xl/styles.xml
+		// Style 0: normal
+		// Style 1: bold label
+		// Style 2: dark teal table header (#0F3443)
+		// Style 3: bordered normal data cell
+		// Style 4: dark navy SLA header (#1F3864)
+		// Style 5: medium blue group header (#2F5496)
+		// Style 6: yellow editable input cell (#FFF2CC)
+		// Style 7: gray calculated formula cell (#EDEDED)
+		// Style 8: yellow editable number cell (#FFF2CC)
+		// Style 9: bordered short date (DD-MM-YY)
+		// Style 10: bordered full date (DD-MM-YYYY)
+		// Style 11: yellow KPI month (MMM YYYY)
+		// Style 12: gray % (0.0%)
+		// Style 13: bordered % (0%)
+		// Style 14: gray decimal (0.0)
+		// Style 15: gray % (0%)
+		// Style 16: gray full date (DD-MM-YYYY)
+		// Style 17: gray KPI month (MMM YYYY)
 		$stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 			. '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+			. '<numFmts count="5">'
+			. '<numFmt numFmtId="164" formatCode="dd-mm-yy"/>'
+			. '<numFmt numFmtId="165" formatCode="dd-mm-yyyy"/>'
+			. '<numFmt numFmtId="166" formatCode="mmm yyyy"/>'
+			. '<numFmt numFmtId="167" formatCode="0.0%"/>'
+			. '<numFmt numFmtId="168" formatCode="0.0"/>'
+			. '</numFmts>'
 			. '<fonts count="3">'
 			. '<font><sz val="10"/><name val="Calibri"/></font>'
 			. '<font><b/><sz val="10"/><name val="Calibri"/></font>'
 			. '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
 			. '</fonts>'
-			. '<fills count="3">'
+			. '<fills count="7">'
 			. '<fill><patternFill patternType="none"/></fill>'
 			. '<fill><patternFill patternType="gray125"/></fill>'
 			. '<fill><patternFill patternType="solid"><fgColor rgb="FF0F3443"/><bgColor indexed="64"/></patternFill></fill>'
+			. '<fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/><bgColor indexed="64"/></patternFill></fill>'
+			. '<fill><patternFill patternType="solid"><fgColor rgb="FF2F5496"/><bgColor indexed="64"/></patternFill></fill>'
+			. '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill>'
+			. '<fill><patternFill patternType="solid"><fgColor rgb="FFEDEDED"/><bgColor indexed="64"/></patternFill></fill>'
 			. '</fills>'
 			. '<borders count="2">'
 			. '<border><left/><right/><top/><bottom/><diagonal/></border>'
@@ -392,11 +878,25 @@ class EditorialReminderExporter {
 			. '</border>'
 			. '</borders>'
 			. '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-			. '<cellXfs count="4">'
+			. '<cellXfs count="18">'
 			. '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
 			. '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
 			. '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
 			. '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'
+			. '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+			. '<xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>'
+			. '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+			. '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+			. '<xf numFmtId="166" fontId="1" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="167" fontId="0" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="9" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+			. '<xf numFmtId="168" fontId="0" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="9" fontId="0" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="165" fontId="0" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>'
+			. '<xf numFmtId="166" fontId="0" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>'
 			. '</cellXfs>'
 			. '</styleSheet>';
 		$zip->addFromString('xl/styles.xml', $stylesXml);
@@ -404,8 +904,12 @@ class EditorialReminderExporter {
 		// 5. Worksheets
 		foreach ($sheets as $idx => $sh) {
 			$sheetNum = $idx + 1;
-			$headerIdx = isset($sh['headerRowIndex']) ? (int) $sh['headerRowIndex'] : 6;
-			$wsXml = $this->_buildWorksheetXml($sh['rows'], $headerIdx);
+			if (isset($sh['customRows'])) {
+				$wsXml = $this->_buildCustomWorksheetXml($sh);
+			} else {
+				$headerIdx = isset($sh['headerRowIndex']) ? (int) $sh['headerRowIndex'] : 6;
+				$wsXml = $this->_buildWorksheetXml($sh['rows'], $headerIdx);
+			}
 			$zip->addFromString('xl/worksheets/sheet' . $sheetNum . '.xml', $wsXml);
 		}
 
@@ -422,6 +926,160 @@ class EditorialReminderExporter {
 		readfile($tmpFile);
 		@unlink($tmpFile);
 		exit;
+	}
+
+	/**
+	 * Build OpenXML worksheet content from structured cell definitions (supports formulas, dates, merges, freeze panes, autoFilter).
+	 *
+	 * @param array $sheetSpec
+	 * @return string
+	 */
+	protected function _buildCustomWorksheetXml($sheetSpec) {
+		$rows = isset($sheetSpec['customRows']) ? $sheetSpec['customRows'] : [];
+		$colWidths = isset($sheetSpec['colWidths']) ? $sheetSpec['colWidths'] : [];
+		$merges = isset($sheetSpec['merges']) ? $sheetSpec['merges'] : [];
+		$frozenRows = isset($sheetSpec['frozenRows']) ? (int) $sheetSpec['frozenRows'] : 0;
+		$frozenCols = isset($sheetSpec['frozenCols']) ? (int) $sheetSpec['frozenCols'] : 0;
+		$autoFilter = isset($sheetSpec['autoFilter']) ? (string) $sheetSpec['autoFilter'] : '';
+
+		$xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+			. '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+
+		if ($frozenRows > 0 || $frozenCols > 0) {
+			$topLeftCell = $this->_colIndexToLetter($frozenCols) . ($frozenRows + 1);
+			$xml .= '<sheetViews><sheetView workbookViewId="0">'
+				. '<pane'
+				. ($frozenCols > 0 ? ' xSplit="' . $frozenCols . '"' : '')
+				. ($frozenRows > 0 ? ' ySplit="' . $frozenRows . '"' : '')
+				. ' topLeftCell="' . $topLeftCell . '" activePane="bottomRight" state="frozen"/>'
+				. '</sheetView></sheetViews>';
+		}
+
+		if (!empty($colWidths)) {
+			$xml .= '<cols>';
+			foreach ($colWidths as $cIdx => $w) {
+				$colNum = $cIdx + 1;
+				$xml .= '<col min="' . $colNum . '" max="' . $colNum . '" width="' . (float) $w . '" customWidth="1"/>';
+			}
+			$xml .= '</cols>';
+		}
+
+		$xml .= '<sheetData>';
+		foreach ($rows as $rIdx => $row) {
+			$excelRowNum = $rIdx + 1;
+			if (empty($row)) {
+				$xml .= '<row r="' . $excelRowNum . '"/>';
+				continue;
+			}
+			$xml .= '<row r="' . $excelRowNum . '">';
+			foreach (array_values($row) as $cIdx => $cell) {
+				$colRef = $this->_colIndexToLetter($cIdx) . $excelRowNum;
+				if (!is_array($cell)) {
+					$cell = $this->_cell((string) $cell, 0);
+				}
+				$styleId = isset($cell['s']) ? (int) $cell['s'] : 0;
+				$type = isset($cell['t']) ? $cell['t'] : 'str';
+				$val = isset($cell['v']) ? $cell['v'] : '';
+
+				if ($type === 'f') {
+					$xml .= '<c r="' . $colRef . '" s="' . $styleId . '"><f>' . $this->_xmlEscape((string) $val) . '</f></c>';
+				} elseif ($type === 'n') {
+					$xml .= '<c r="' . $colRef . '" s="' . $styleId . '" t="n"><v>' . $val . '</v></c>';
+				} elseif ($type === 'empty') {
+					$xml .= '<c r="' . $colRef . '" s="' . $styleId . '"/>';
+				} else {
+					$xml .= '<c r="' . $colRef . '" s="' . $styleId . '" t="inlineStr"><is><t xml:space="preserve">'
+						. $this->_xmlEscape((string) $val)
+						. '</t></is></c>';
+				}
+			}
+			$xml .= '</row>';
+		}
+		$xml .= '</sheetData>';
+
+		if ($autoFilter !== '') {
+			$xml .= '<autoFilter ref="' . $this->_xmlEscape($autoFilter) . '"/>';
+		}
+
+		if (!empty($merges)) {
+			$xml .= '<mergeCells count="' . count($merges) . '">';
+			foreach ($merges as $ref) {
+				$xml .= '<mergeCell ref="' . $this->_xmlEscape($ref) . '"/>';
+			}
+			$xml .= '</mergeCells>';
+		}
+
+		$xml .= '</worksheet>';
+		return $xml;
+	}
+
+	protected function _cell($value, $styleId = 0) {
+		return ['t' => 'str', 'v' => (string) $value, 's' => (int) $styleId];
+	}
+
+	protected function _numCell($value, $styleId = 0) {
+		return ['t' => 'n', 'v' => $value, 's' => (int) $styleId];
+	}
+
+	protected function _numOrStrCell($value, $styleId = 0) {
+		$valStr = trim((string) $value);
+		if ($valStr === '') {
+			return ['t' => 'empty', 'v' => '', 's' => (int) $styleId];
+		}
+		if (ctype_digit($valStr) && strlen($valStr) < 12) {
+			return ['t' => 'n', 'v' => $valStr, 's' => (int) $styleId];
+		}
+		return ['t' => 'str', 'v' => $valStr, 's' => (int) $styleId];
+	}
+
+	protected function _formulaCell($formula, $styleId = 7) {
+		return ['t' => 'f', 'v' => (string) $formula, 's' => (int) $styleId];
+	}
+
+	protected function _dateCell($excelSerial, $styleId = 10) {
+		return ['t' => 'n', 'v' => (int) $excelSerial, 's' => (int) $styleId];
+	}
+
+	protected function _dateOrEmptyCell($ymd, $styleId = 10) {
+		if (empty($ymd)) {
+			return ['t' => 'empty', 'v' => '', 's' => (int) $styleId];
+		}
+		$serial = $this->_ymdToExcelSerial($ymd);
+		if ($serial === null) {
+			return ['t' => 'empty', 'v' => '', 's' => (int) $styleId];
+		}
+		return ['t' => 'n', 'v' => $serial, 's' => (int) $styleId];
+	}
+
+	/**
+	 * Convert a 'YYYY-MM-DD' date string into an Excel serial date integer (1900 date system).
+	 *
+	 * @param string $ymd
+	 * @return int|null
+	 */
+	protected function _ymdToExcelSerial($ymd) {
+		$s = substr(trim((string) $ymd), 0, 10);
+		if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $s, $m)) {
+			return null;
+		}
+		$utc = gmmktime(0, 0, 0, (int) $m[2], (int) $m[3], (int) $m[1]);
+		if ($utc === false) {
+			return null;
+		}
+		$epoch = gmmktime(0, 0, 0, 12, 30, 1899);
+		return (int) round(($utc - $epoch) / 86400);
+	}
+
+	/**
+	 * Quote a sheet name safely for use inside Excel formulas.
+	 *
+	 * @param string $name
+	 * @return string
+	 */
+	protected function _sheetRef($name) {
+		$safe = mb_substr(preg_replace('/[\[\]\*\/\\\\\?\:]+/', ' ', (string) $name), 0, 31);
+		$escaped = str_replace("'", "''", $safe);
+		return "'{$escaped}'";
 	}
 
 	/**
