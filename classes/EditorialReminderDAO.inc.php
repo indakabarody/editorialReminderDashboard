@@ -34,7 +34,22 @@ class EditorialReminderDAO extends DAO
         self::$_schemaChecked = true;
 
         try {
-            if (!Capsule::schema()->hasTable('editorial_reminder_target_issues')) {
+            $requiredTables = [
+                'editorial_reminder_target_issues',
+                'editorial_reminder_target_issue_logs',
+                'editorial_reminder_issue_targets',
+                'editorial_reminder_holidays',
+                'editorial_reminder_round_history',
+                'editorial_reminder_audit_logs',
+            ];
+            $missingTable = false;
+            foreach ($requiredTables as $tbl) {
+                if (!Capsule::schema()->hasTable($tbl)) {
+                    $missingTable = true;
+                    break;
+                }
+            }
+            if ($missingTable) {
                 require_once dirname(__DIR__) . '/EditorialReminderSchemaMigration.inc.php';
                 $migration = new EditorialReminderSchemaMigration();
                 $migration->up();
@@ -52,7 +67,7 @@ class EditorialReminderDAO extends DAO
      */
     public function getEnabledJournals($locale = 'en_US')
     {
-        $rows = Capsule::table('journals')->orderBy('seq', 'asc')->orderBy('journal_id', 'asc')->get();
+        $rows = Capsule::table('journals')->where('enabled', '=', 1)->orderBy('seq', 'asc')->orderBy('journal_id', 'asc')->get();
 
         if ($rows->isEmpty()) {
             return [];
@@ -1031,23 +1046,55 @@ class EditorialReminderDAO extends DAO
         return $jmGroupIds;
     }
 
+    /** @var bool|null Cached Priority Dashboard availability for this request */
+    protected static $_hasPriorityDashboard = null;
+
     /**
-     * Check whether Priority Dashboard database tables are available.
+     * Check whether the optional Priority Dashboard plugin is installed, enabled,
+     * and its database tables are available. Falls back gracefully to false when absent.
      *
      * @return bool
      */
     public function hasPriorityDashboard()
     {
+        if (self::$_hasPriorityDashboard !== null) {
+            return self::$_hasPriorityDashboard;
+        }
+
         try {
-            return Capsule::schema()->hasTable('priority_articles');
+            if (!Capsule::schema()->hasTable('priority_articles')) {
+                self::$_hasPriorityDashboard = false;
+                return false;
+            }
+
+            // Verify Priority Dashboard plugin is actually enabled (not just leftover tables)
+            $pluginEnabled = false;
+            if (class_exists('PluginRegistry')) {
+                $priorityPlugin = PluginRegistry::getPlugin('generic', 'prioritydashboardplugin');
+                if ($priorityPlugin && method_exists($priorityPlugin, 'getEnabled') && $priorityPlugin->getEnabled()) {
+                    $pluginEnabled = true;
+                }
+            }
+
+            if (!$pluginEnabled) {
+                $pluginEnabled = Capsule::table('plugin_settings')
+                    ->where('plugin_name', '=', 'prioritydashboardplugin')
+                    ->where('setting_name', '=', 'enabled')
+                    ->where('setting_value', '=', '1')
+                    ->exists();
+            }
+
+            self::$_hasPriorityDashboard = (bool) $pluginEnabled;
+            return self::$_hasPriorityDashboard;
         } catch (Exception $e) {
+            self::$_hasPriorityDashboard = false;
             return false;
         }
     }
 
     /**
      * Fetch Priority Dashboard article metadata keyed by submission_id.
-     * Returns an empty array gracefully if the Priority Dashboard plugin is not installed.
+     * Returns an empty array gracefully if the Priority Dashboard plugin is not installed or disabled.
      *
      * @param array|null $submissionIds Optional list of submission IDs to filter
      * @return array<int, array> Map of submission_id => priority metadata
@@ -1069,20 +1116,24 @@ class EditorialReminderDAO extends DAO
             $rows = $query->get();
             $map = [];
             foreach ($rows as $row) {
+                if (!isset($row->submission_id)) {
+                    continue;
+                }
                 $subId = (int) $row->submission_id;
+                $isFree = !empty($row->is_free);
                 $map[$subId] = [
-                    'priorityArticleId' => (int) $row->priority_article_id,
-                    'contextId' => (int) $row->context_id,
+                    'priorityArticleId' => isset($row->priority_article_id) ? (int) $row->priority_article_id : 0,
+                    'contextId' => isset($row->context_id) ? (int) $row->context_id : 0,
                     'submissionId' => $subId,
                     'isActive' => !empty($row->is_active),
                     'apcAmount' => isset($row->apc_amount) && $row->apc_amount !== null ? (int) $row->apc_amount : null,
-                    'apcType' => !empty($row->apc_type) ? (string) $row->apc_type : (!empty($row->is_free) ? 'free' : 'priority'),
-                    'isFree' => !empty($row->is_free),
+                    'apcType' => !empty($row->apc_type) ? (string) $row->apc_type : ($isFree ? 'free' : 'priority'),
+                    'isFree' => $isFree,
                     'isTurnitinWaiting' => !empty($row->is_turnitin_waiting),
                     'turnitinWaitingSince' => !empty($row->turnitin_waiting_since) ? substr((string) $row->turnitin_waiting_since, 0, 10) : null,
                     'turnitinRevisionReceivedAt' => !empty($row->turnitin_revision_received_at) ? substr((string) $row->turnitin_revision_received_at, 0, 10) : null,
-                    'enrolledStageId' => (int) $row->enrolled_stage_id,
-                    'enrolledRound' => (int) $row->enrolled_round,
+                    'enrolledStageId' => isset($row->enrolled_stage_id) ? (int) $row->enrolled_stage_id : 0,
+                    'enrolledRound' => isset($row->enrolled_round) ? (int) $row->enrolled_round : 0,
                     'enrolledAt' => !empty($row->enrolled_at) ? substr((string) $row->enrolled_at, 0, 10) : null,
                     'completedAt' => !empty($row->completed_at) ? substr((string) $row->completed_at, 0, 10) : null,
                 ];
@@ -1096,6 +1147,7 @@ class EditorialReminderDAO extends DAO
     /**
      * Fetch Priority Dashboard SLA configuration per journal from `priority_sla_config`.
      * Defaults match PriorityConstants: initial_screening = 3 wd, review_round_1 = 8 wd, review_round_next = 3 wd.
+     * Falls back to defaults when Priority Dashboard is not installed or disabled.
      *
      * @param int|array $contextIds Journal ID or array of Journal IDs
      * @return array<int, array> Map of context_id => ['initialLimit' => int, 'round1Limit' => int, 'round2Limit' => int]
@@ -1114,7 +1166,7 @@ class EditorialReminderDAO extends DAO
             $result[$cid] = $defaults;
         }
 
-        if (empty($ids)) {
+        if (empty($ids) || !$this->hasPriorityDashboard()) {
             return $result;
         }
 
@@ -1128,6 +1180,9 @@ class EditorialReminderDAO extends DAO
                 ->get();
 
             foreach ($rows as $row) {
+                if (!isset($row->context_id, $row->stage_key, $row->target_days)) {
+                    continue;
+                }
                 $cid = (int) $row->context_id;
                 if (!isset($result[$cid])) {
                     $result[$cid] = $defaults;
@@ -1150,13 +1205,14 @@ class EditorialReminderDAO extends DAO
 
     /**
      * Fetch Priority Dashboard stage log rows keyed by submission_id.
+     * Returns an empty array gracefully when Priority Dashboard is not installed or disabled.
      *
      * @param array $submissionIds
      * @return array<int, array>
      */
     public function getPriorityStageLogsMap($submissionIds)
     {
-        if (empty($submissionIds)) {
+        if (empty($submissionIds) || !$this->hasPriorityDashboard()) {
             return [];
         }
 
@@ -1172,6 +1228,9 @@ class EditorialReminderDAO extends DAO
 
             $map = [];
             foreach ($rows as $row) {
+                if (!isset($row->submission_id)) {
+                    continue;
+                }
                 $map[(int) $row->submission_id][] = $row;
             }
             return $map;
@@ -1182,12 +1241,17 @@ class EditorialReminderDAO extends DAO
 
     /**
      * Fetch holidays from Priority Dashboard (`priority_holidays`) so Excel formulas stay synchronized.
+     * Returns an empty array gracefully when Priority Dashboard is not installed or disabled.
      *
      * @param int|null $contextId
      * @return array
      */
     public function getPriorityHolidays($contextId = null)
     {
+        if (!$this->hasPriorityDashboard()) {
+            return [];
+        }
+
         try {
             if (!Capsule::schema()->hasTable('priority_holidays')) {
                 return [];
@@ -1203,9 +1267,12 @@ class EditorialReminderDAO extends DAO
             $rows = $query->get();
             $holidays = [];
             foreach ($rows as $row) {
+                if (empty($row->holiday_date)) {
+                    continue;
+                }
                 $holidays[] = [
                     'date' => substr((string) $row->holiday_date, 0, 10),
-                    'description' => (string) $row->description,
+                    'description' => isset($row->description) ? (string) $row->description : '',
                     'source' => 'priority',
                 ];
             }

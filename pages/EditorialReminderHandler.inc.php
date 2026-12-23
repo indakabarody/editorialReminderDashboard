@@ -82,6 +82,10 @@ class EditorialReminderHandler extends Handler
             }
         }
 
+        // Register UserRequiredPolicy so OJS 3.3 AuthorizationDecisionManager permits the request
+        import('lib.pkp.classes.security.authorization.UserRequiredPolicy');
+        $this->addPolicy(new UserRequiredPolicy($request));
+
         return parent::authorize($request, $args, $roleAssignments);
     }
 
@@ -111,6 +115,7 @@ class EditorialReminderHandler extends Handler
         }
 
         $this->setupTemplate($request);
+        AppLocale::requireComponents(LOCALE_COMPONENT_APP_COMMON, LOCALE_COMPONENT_PKP_MANAGER, LOCALE_COMPONENT_APP_MANAGER);
         $templateMgr = TemplateManager::getManager($request);
         $dispatcher = $request->getDispatcher();
         $locale = AppLocale::getLocale();
@@ -182,6 +187,7 @@ class EditorialReminderHandler extends Handler
         }
 
         $this->setupTemplate($request);
+        AppLocale::requireComponents(LOCALE_COMPONENT_APP_COMMON, LOCALE_COMPONENT_PKP_MANAGER, LOCALE_COMPONENT_APP_MANAGER);
         $templateMgr = TemplateManager::getManager($request);
         $router = $request->getRouter();
         $locale = AppLocale::getLocale();
@@ -745,6 +751,7 @@ class EditorialReminderHandler extends Handler
             header('HTTP/1.0 403 Forbidden');
         }
         $this->setupTemplate($request);
+        AppLocale::requireComponents(LOCALE_COMPONENT_APP_COMMON, LOCALE_COMPONENT_PKP_MANAGER, LOCALE_COMPONENT_APP_MANAGER);
         $templateMgr = TemplateManager::getManager($request);
         $templateMgr->assign([
             'pageTitle' => __('common.error'),

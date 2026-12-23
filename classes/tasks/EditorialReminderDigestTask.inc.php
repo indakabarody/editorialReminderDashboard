@@ -44,7 +44,7 @@ class EditorialReminderDigestTask extends ScheduledTask
         $service = new EditorialReminderService($plugin);
         $dao = $service->getDAO();
 
-        $journals = $dao->getEnabledJournals('id_ID');
+        $journals = $dao->getEnabledJournals(AppLocale::getLocale());
         $isMonday = (int) date('N') === 1;
 
         import('lib.pkp.classes.mail.Mail');
@@ -163,6 +163,11 @@ class EditorialReminderDigestTask extends ScheduledTask
 
         try {
             $mail = new Mail();
+            $siteDao = DAORegistry::getDAO('SiteDAO');
+            $site = $siteDao ? $siteDao->getSite() : null;
+            if ($site && $site->getLocalizedContactEmail()) {
+                $mail->setFrom($site->getLocalizedContactEmail(), $site->getLocalizedContactName());
+            }
             $mail->setRecipients([['name' => '', 'email' => $toEmail]]);
             $mail->setSubject($subject);
             $mail->setBody(implode("\n", $lines));
